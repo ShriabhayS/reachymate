@@ -74,6 +74,7 @@ flowchart TB
 - **[`install.md`](install.md)** — install as a daemon-discovered app (`reachy_mini_apps` entry point) and open the settings UI.
 - **[`docs/deploy-laptop-usb.md`](docs/deploy-laptop-usb.md)** — operator runbook: laptop + Reachy Mini Lite over USB (daemon, then app, browser URLs).
 - **[`docs/microphone-and-camera.md`](docs/microphone-and-camera.md)** — where mic/camera live (robot vs PC), daemon + app startup, and troubleshooting “camera offline”.
+- **[System design (Notion)](https://www.notion.so/2ed5a6967fc8808e9648db51e910be40?v=2ed5a6967fc8802e8779000cfc08ac37&source=copy_link)** — architecture and product notes for this fork (sign in to Notion if the page is private).
 
 ## Installation
 
