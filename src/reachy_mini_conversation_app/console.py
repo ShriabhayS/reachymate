@@ -542,11 +542,11 @@ class LocalStream:
         # ---- Doctor Mode ----
 
         from reachy_mini_conversation_app.doctor_cases import (
-            get_hint,
-            check_answer,
-            get_case_list,
-            get_case_by_id,
             build_patient_prompt,
+            check_answer,
+            get_case_by_id,
+            get_case_list,
+            get_hint,
         )
 
         class DoctorStartPayload(BaseModel):
@@ -641,7 +641,7 @@ class LocalStream:
                     conn = self.handler.connection
                     if conn is None:
                         return
-                    from reachy_mini_conversation_app.prompts import get_session_voice, get_session_instructions
+                    from reachy_mini_conversation_app.prompts import get_session_instructions, get_session_voice
                     instructions = get_session_instructions()
                     voice = get_session_voice()
                     await conn.session.update(session={
