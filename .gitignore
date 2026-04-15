@@ -16,8 +16,8 @@ env/
 # Runtime data (face/voice enrollments, ledger — do not ship)
 receptionist_data/
 
-# Claude Code — local permissions / overrides
-.claude/settings.local.json
+# Claude Code (optional IDE tooling — not part of the app)
+.claude/
 
 # Build and distribution
 build/
