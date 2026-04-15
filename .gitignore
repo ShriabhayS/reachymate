@@ -13,6 +13,12 @@ env/
 # Environment variables
 .env
 
+# Runtime data (face/voice enrollments, ledger — do not ship)
+receptionist_data/
+
+# Claude Code — local permissions / overrides
+.claude/settings.local.json
+
 # Build and distribution
 build/
 dist/

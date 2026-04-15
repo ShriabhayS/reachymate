@@ -17,15 +17,51 @@ tags:
 
 Conversational app for the Reachy Mini robot combining OpenAI’s realtime APIs, vision pipelines, choreographed motion, and a Gradio dashboard (live camera, chat log, personality editor, optional doctor-practice mode). Optional **receptionist** mode adds face + voice enrollment and verification (InsightFace, Whisper, YOLO).
 
-![Reachy Mini Dance](docs/assets/reachy_mini_dance.gif)
-
 ## Architecture
 
-The app follows a layered architecture connecting the user, AI services, and robot hardware:
+The app follows a layered architecture connecting the user, AI services, and robot hardware. The diagram below uses [Mermaid](https://mermaid.js.org/) so it renders on GitHub; for local editing, open [`docs/scheme.mmd`](docs/scheme.mmd) in a Mermaid-compatible preview.
 
-<p align="center">
-  <img src="docs/assets/conversation_app_arch.svg" alt="Architecture Diagram" width="600"/>
-</p>
+```mermaid
+flowchart TB
+    User(["User<br/>Person interacting with the system"])
+    UI["UI layer<br/>Gradio / console"]
+    OpenAI["gpt-realtime API<br/>Audio, tool calls, vision"]
+    Motion["Motion control<br/>Audio sync + tracking"]
+    Handlers["Tool handlers<br/>move_head, camera, head_tracking,<br/>dance, play_emotion, ledger_balance, …"]
+    Camera["Camera worker<br/>Frame buffer + face tracking"]
+    Vision["Vision processor<br/>Local VLM optional"]
+    Robot["reachy_mini<br/>Robot control library"]
+
+    User -->|audio stream| UI
+    UI -->|audio stream| OpenAI
+    OpenAI -->|audio stream| Motion
+    OpenAI -->|tool calls| Handlers
+    Handlers -->|movement requests| Motion
+    Handlers -->|camera / face tracking| Camera
+    Handlers -.->|image for analysis| OpenAI
+    Camera -->|face tracking| Motion
+    Camera -.->|frames| Vision
+    Vision -.->|description| Handlers
+    Robot -->|camera frames| Camera
+    Motion -->|commands| Robot
+    Handlers -->|results| OpenAI
+
+    class User userStyle
+    class UI uiStyle
+    class OpenAI aiStyle
+    class Motion coreStyle
+    class Handlers toolStyle
+    class Camera coreStyle
+    class Vision aiStyle
+    class Robot hardwareStyle
+
+    classDef userStyle fill:#e1f5fe,stroke:#01579b,stroke-width:2px
+    classDef uiStyle fill:#b3e5fc,stroke:#0277bd,stroke-width:2px
+    classDef aiStyle fill:#e1bee7,stroke:#7b1fa2,stroke-width:2px
+    classDef coreStyle fill:#fff9c4,stroke:#f57f17,stroke-width:2px
+    classDef hardwareStyle fill:#ffcdd2,stroke:#c62828,stroke-width:2px
+    classDef toolStyle fill:#fffde7,stroke:#f9a825,stroke-width:2px
+```
 
 ## Overview
 - Real-time audio conversation loop powered by the OpenAI realtime API and `fastrtc` for low-latency streaming.
@@ -36,6 +72,7 @@ The app follows a layered architecture connecting the user, AI services, and rob
 
 ## Additional docs
 - **[`install.md`](install.md)** — install as a daemon-discovered app (`reachy_mini_apps` entry point) and open the settings UI.
+- **[`docs/deploy-laptop-usb.md`](docs/deploy-laptop-usb.md)** — operator runbook: laptop + Reachy Mini Lite over USB (daemon, then app, browser URLs).
 - **[`docs/microphone-and-camera.md`](docs/microphone-and-camera.md)** — where mic/camera live (robot vs PC), daemon + app startup, and troubleshooting “camera offline”.
 
 ## Installation
@@ -54,7 +91,7 @@ source .venv/bin/activate
 uv pip install reachy-mini
 
 # 3. Clone and install this repo in editable mode
-git clone https://github.com/mkemka/reachymate.git
+git clone https://github.com/ShriabhayS/reachymate.git
 cd reachymate
 uv pip install -e .
 
@@ -80,13 +117,13 @@ uv pip install -e ".[dev]"                   # Dev tools (pytest, ruff, mypy)
 
 | Extra | Purpose | Notes |
 |-------|---------|-------|
-| `reachy_mini_wireless` | Wireless Reachy Mini with GStreamer support. | Required for wireless versions of Reachy Mini, includes GStreamer dependencies.
-| `local_vision` | Run the local VLM (SmolVLM2) through PyTorch/Transformers. | GPU recommended; ensure compatible PyTorch builds for your platform.
-| `yolo_vision` | YOLOv8 tracking via `ultralytics` and `supervision`. | CPU friendly; supports the `--head-tracker yolo` option.
-| `mediapipe_vision` | Lightweight landmark tracking with MediaPipe. | Works on CPU; enables `--head-tracker mediapipe`.
-| `all_vision` | Convenience alias installing every vision extra. | Install when you want the flexibility to experiment with every provider.
+| `reachy_mini_wireless` | Wireless Reachy Mini with GStreamer support. | Required for wireless versions of Reachy Mini; includes GStreamer dependencies. |
+| `local_vision` | Run the local VLM (SmolVLM2) through PyTorch/Transformers. | GPU recommended; ensure compatible PyTorch builds for your platform. |
+| `yolo_vision` | YOLOv8 tracking via `ultralytics` and `supervision`. | CPU friendly; supports the `--head-tracker yolo` option. |
+| `mediapipe_vision` | Lightweight landmark tracking with MediaPipe. | Works on CPU; enables `--head-tracker mediapipe`. |
+| `all_vision` | Convenience alias installing every vision extra. | Install when you want the flexibility to experiment with every provider. |
 | `receptionist` | Face + voice gate for the receptionist profile (`--receptionist`). | Pulls InsightFace, ONNX Runtime, Whisper, SciPy, Torch, Ultralytics, Supervision; Whisper needs **ffmpeg** on `PATH`. |
-| `dev` | Developer tooling (`pytest`, `ruff`). | Add on top of either base or `all_vision` environments.
+| `dev` | Developer tooling (`pytest`, `ruff`). | Add on top of either base or `all_vision` environments. |
 
 ## Configuration
 
@@ -95,11 +132,11 @@ uv pip install -e ".[dev]"                   # Dev tools (pytest, ruff, mypy)
 
 | Variable | Description |
 |----------|-------------|
-| `OPENAI_API_KEY` | Required. Grants access to the OpenAI realtime endpoint.
-| `MODEL_NAME` | Override the realtime model (defaults to `gpt-realtime`). Used for both conversation and vision (unless `--local-vision` flag is used).
-| `HF_HOME` | Cache directory for local Hugging Face downloads (only used with `--local-vision` flag, defaults to `./cache`).
-| `HF_TOKEN` | Optional token for Hugging Face models (only used with `--local-vision` flag, falls back to `huggingface-cli login`).
-| `LOCAL_VISION_MODEL` | Hugging Face model path for local vision processing (only used with `--local-vision` flag, defaults to `HuggingFaceTB/SmolVLM2-2.2B-Instruct`).
+| `OPENAI_API_KEY` | Required. Grants access to the OpenAI realtime endpoint. |
+| `MODEL_NAME` | Override the realtime model (defaults to `gpt-realtime`). Used for both conversation and vision (unless `--local-vision` flag is used). |
+| `HF_HOME` | Cache directory for local Hugging Face downloads (only used with `--local-vision` flag, defaults to `./cache`). |
+| `HF_TOKEN` | Optional token for Hugging Face models (only used with `--local-vision` flag, falls back to `huggingface-cli login`). |
+| `LOCAL_VISION_MODEL` | Hugging Face model path for local vision processing (only used with `--local-vision` flag, defaults to `HuggingFaceTB/SmolVLM2-2.2B-Instruct`). |
 
 Profile and receptionist-related variables are documented in [`.env.example`](.env.example), including `REACHY_MINI_CUSTOM_PROFILE` (e.g. `receptionist`), `RECEPTIONIST_MODE`, `YOLO_FACE_MODEL`, `WHISPER_MODEL`, `RECEPTIONIST_VOICE_THRESHOLD`, `INSIGHTFACE_MODEL_NAME`, and `RECEPTIONIST_WAKE_PHRASES`.
 
@@ -162,12 +199,15 @@ By default, the app runs in console mode for direct audio interaction. Use the `
 
 ### Troubleshooting
 
-- Timeout error:
-If you get an error like this:
-  ```bash
-  TimeoutError: Timeout while waiting for connection with the server.
-  ```
-It probably means that the Reachy Mini's daemon isn't running. Install [Reachy Mini's SDK](https://github.com/pollen-robotics/reachy_mini/) and start the daemon.
+**Timeout while connecting**
+
+If you see:
+
+```text
+TimeoutError: Timeout while waiting for connection with the server.
+```
+
+the Reachy Mini daemon is probably not running. Install the [Reachy Mini SDK](https://github.com/pollen-robotics/reachy_mini/) and start the daemon (`reachy-mini`).
 
 ## LLM tools exposed to the assistant
 
@@ -185,9 +225,11 @@ It probably means that the Reachy Mini's daemon isn't running. Install [Reachy M
 | `receptionist_verify` | Verify visitor against enrolled face + passphrase. | `--receptionist` and `receptionist` extra. |
 | `receptionist_list` | List enrolled visitors. | `--receptionist` and `receptionist` extra. |
 | `receptionist_delete` | Remove an enrollment by `person_id`. | `--receptionist` and `receptionist` extra. |
+| `ledger_balance` | Query Roo-point balances and recent transactions for members. | `--receptionist` and `receptionist` extra. |
 
 ## Using custom profiles
-Create custom profiles with dedicated instructions and enabled tools! 
+
+Create custom profiles with dedicated instructions and enabled tools.
 
 Set `REACHY_MINI_CUSTOM_PROFILE=<name>` to load `src/reachy_mini_conversation_app/profiles/<name>/` (see `.env.example`). If unset, the `default` profile is used.
 
@@ -224,9 +266,6 @@ When running with `--gradio`, open the “Personality” accordion:
 - Create a new personality by entering a name and instructions text; it stores files under `profiles/<name>/` and copies `tools.txt` from the `default` profile.
 
 Note: The “Personality” panel updates the conversation instructions. Tool sets are loaded at startup from `tools.txt` and are not hot‑reloaded.
-
-
-
 
 ---
 
@@ -505,7 +544,7 @@ receptionist_data/             # Created at runtime (gitignored)
 - Install the dev group extras: `uv sync --group dev` or `pip install -e .[dev]`.
 - Run formatting and linting: `ruff check .`.
 - Execute the test suite: `pytest`.
-- When iterating on robot motions, keep the control loop responsive => offload blocking work using the helpers in `tools.py`.
+- When iterating on robot motions, keep the control loop responsive: offload blocking work where appropriate (for example `asyncio.to_thread` in `tools/camera.py`).
 
 ## License
 Apache 2.0
